@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google-site-verification" content="X6UpGU8JLHgj4-qNELsvfKwMVgzoVBJFRSX44yg-zMk" />
+    <title>FileSizeTools – Resize &amp; Compress Images, Signatures &amp; PDFs</title>
+    <meta
+      name="description"
+      content="Resize and compress images, passport photos, signatures, and PDFs to exact KB sizes directly in your browser. Fast, private, and free with no uploads."
+    />
+    <meta property="og:title" content="FileSizeTools – Resize &amp; Compress Images, Signatures &amp; PDFs" />
+    <meta
+      property="og:description"
+      content="Resize and compress images, passport photos, signatures, and PDFs to exact KB sizes directly in your browser. Fast, private, and free with no uploads."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FileSizeTools" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FileSizeTools – Resize &amp; Compress Images, Signatures &amp; PDFs" />
+    <meta
+      name="twitter:description"
+      content="Resize and compress images, passport photos, signatures, and PDFs to exact KB sizes directly in your browser."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('fst-theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="application/ld+json" id="route-jsonld">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "FileSizeTools",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "All",
+        "description": "Free browser-based toolkit to resize and compress images, signatures, passport photos, and PDF documents to exact file sizes.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,357 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Download,
+  Trash2,
+  RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Loader2,
+  FileText,
+} from 'lucide-react';
+import { FileDropzone } from '../FileDropzone';
+import { compressPdfToTargetKB, getPdfInfo, PdfCompressResult, PdfInfo } from '../../lib/pdfProcessor';
+import { buildOutputFilename, calcReductionPercent, downloadBlob, formatBytes, isPdfFile } from '../../lib/format';
+
+const PDF_PRESETS = [
+  { label: '100 KB', kb: 100 },
+  { label: '200 KB', kb: 200 },
+  { label: '500 KB', kb: 500 },
+  { label: '1 MB', kb: 1024 },
+];
+
+interface PdfCompressorToolProps {
+  defaultTargetKB?: number;
+  initialFile?: File | null;
+  onConsumeInitialFile?: () => void;
+}
+
+export function PdfCompressorTool({
+  defaultTargetKB = 200,
+  initialFile,
+  onConsumeInitialFile,
+}: PdfCompressorToolProps) {
+  const [file, setFile] = useState<File | null>(null);
+  const [info, setInfo] = useState<PdfInfo | null>(null);
+  const [targetKB, setTargetKB] = useState(String(defaultTargetKB));
+  const [allowRasterize, setAllowRasterize] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
+  const [progressLabel, setProgressLabel] = useState('');
+  const [result, setResult] = useState<PdfCompressResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setTargetKB(String(defaultTargetKB));
+  }, [defaultTargetKB]);
+
+  const clearResult = useCallback(() => {
+    setResult((prev) => {
+      if (prev) URL.revokeObjectURL(prev.objectUrl);
+      return null;
+    });
+  }, []);
+
+  const handleReset = useCallback(() => {
+    abortRef.current?.abort();
+    clearResult();
+    setFile(null);
+    setInfo(null);
+    setError(null);
+    setProgressPct(0);
+    setProgressLabel('');
+  }, [clearResult]);
+
+  const handleSelectFile = useCallback(
+    async (selected: File) => {
+      abortRef.current?.abort();
+      clearResult();
+      setError(null);
+      try {
+        const meta = await getPdfInfo(selected);
+        setFile(selected);
+        setInfo(meta);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to read this PDF.');
+      }
+    },
+    [clearResult]
+  );
+
+  useEffect(() => {
+    if (initialFile) {
+      handleSelectFile(initialFile);
+      onConsumeInitialFile?.();
+    }
+  }, [initialFile, handleSelectFile, onConsumeInitialFile]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      if (result) URL.revokeObjectURL(result.objectUrl);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleCompress = async () => {
+    if (!file) return;
+    const kbVal = parseFloat(targetKB);
+    if (!Number.isFinite(kbVal) || kbVal < 20 || kbVal > 100000) {
+      setError('Enter a valid target size between 20 KB and 100,000 KB.');
+      return;
+    }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setError(null);
+    clearResult();
+    setIsProcessing(true);
+    setProgressPct(4);
+    setProgressLabel('Preparing PDF compression...');
+
+    try {
+      const res = await compressPdfToTargetKB(
+        file,
+        kbVal,
+        { allowRasterize },
+        controller.signal,
+        (pct, label) => {
+          setProgressPct(pct);
+          setProgressLabel(label);
+        }
+      );
+      setResult(res);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setError('PDF compression cancelled.');
+      } else {
+        setError(err instanceof Error ? err.message : 'PDF compression failed.');
+      }
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (!file || !info) {
+    return (
+      <div className="space-y-3">
+        <FileDropzone
+          accept="application/pdf,.pdf"
+          label="Drop your PDF document here to compress"
+          hint="Supports unencrypted PDFs up to 50 MB"
+          validateFile={(f) => (isPdfFile(f) ? null : `"${f.name}" is not a PDF file.`)}
+          onFilesSelected={(files) => handleSelectFile(files[0])}
+        />
+        {error && (
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const reductionPct = result ? calcReductionPercent(result.originalSize, result.compressedSize) : 0;
+
+  return (
+    <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-blue-700 dark:bg-slate-800 dark:text-blue-400">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{file.name}</p>
+            <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+              {formatBytes(file.size)} · {info.pageCount} {info.pageCount === 1 ? 'page' : 'pages'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleReset}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Remove / Replace</span>
+        </button>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <label htmlFor="pdf-target-kb" className="block text-sm font-medium text-slate-800 dark:text-slate-200">
+            Target Maximum Size (KB)
+          </label>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {PDF_PRESETS.map((p) => (
+              <button
+                key={p.kb}
+                type="button"
+                onClick={() => setTargetKB(String(p.kb))}
+                className={`rounded-md border px-3 py-1.5 font-mono text-xs font-medium tabular-nums ${
+                  parseFloat(targetKB) === p.kb
+                    ? 'border-blue-700 bg-blue-700 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative mt-2 max-w-[200px]">
+            <input
+              id="pdf-target-kb"
+              type="number"
+              min={20}
+              max={100000}
+              value={targetKB}
+              onChange={(e) => setTargetKB(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 pr-10 font-mono text-sm tabular-nums dark:border-slate-700 dark:bg-slate-950"
+            />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-slate-500">
+              KB
+            </span>
+          </div>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={allowRasterize}
+            onChange={(e) => setAllowRasterize(e.target.checked)}
+            className="mt-1 h-4 w-4 accent-blue-700"
+          />
+          <span>
+            Optimize page images if lossless cleanup isn&apos;t enough
+            <span className="block text-xs text-slate-500 dark:text-slate-400">
+              Required to shrink scanned PDFs or reach strict 100KB–200KB limits locally (converts pages to compressed images inside the PDF).
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={handleCompress}
+          disabled={isProcessing}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+        >
+          {isProcessing ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Compressing PDF...</span>
+            </>
+          ) : (
+            <>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Compress PDF to ≤ {targetKB || '?'} KB</span>
+            </>
+          )}
+        </button>
+
+        {isProcessing && (
+          <button
+            type="button"
+            onClick={() => abortRef.current?.abort()}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <XCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Cancel</span>
+          </button>
+        )}
+      </div>
+
+      {isProcessing && (
+        <div className="space-y-1.5" role="status" aria-live="polite">
+          <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+            <span>{progressLabel}</span>
+            <span className="font-mono tabular-nums">{progressPct}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div className="h-full bg-blue-700 transition-all duration-150 dark:bg-blue-500" style={{ width: `${progressPct}%` }} />
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {result && (
+        <div className="space-y-5 border-t border-slate-200 pt-6 dark:border-slate-800">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border px-4 py-3.5 ${
+              result.meetsTarget
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200'
+                : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200'
+            }`}
+          >
+            <div className="flex items-start gap-2.5 text-sm">
+              {result.meetsTarget ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {result.meetsTarget
+                    ? `Target verified: ${formatBytes(result.compressedSize)} fits under ${(result.targetBytes / 1024).toFixed(0)} KB`
+                    : `Target not met: smallest verified PDF is ${formatBytes(result.compressedSize)}`}
+                </p>
+                {result.warning && <p className="mt-1 text-xs opacity-90">{result.warning}</p>}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                downloadBlob(
+                  result.blob,
+                  buildOutputFilename(file.name, `${Math.round(parseFloat(targetKB) || 200)}kb`, 'pdf')
+                )
+              }
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Download PDF</span>
+            </button>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Original Size</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {formatBytes(result.originalSize)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Compressed Size</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+                {formatBytes(result.compressedSize)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Size Change</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {reductionPct >= 0 ? `-${reductionPct.toFixed(1)}%` : `+${Math.abs(reductionPct).toFixed(1)}%`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500 dark:text-slate-400">Method Used</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {result.method === 'metadata-strip' ? 'Lossless cleanup' : 'Image optimization'}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      )}
+    </div>
+  );
+}

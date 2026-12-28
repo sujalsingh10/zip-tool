@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>/</loc></url>
+  <url><loc>/tools</loc></url>
+  <url><loc>/image-tools</loc></url>
+  <url><loc>/pdf-tools</loc></url>
+  <url><loc>/image-compressor</loc></url>
+  <url><loc>/compress-image-to-20kb</loc></url>
+  <url><loc>/compress-image-to-50kb</loc></url>
+  <url><loc>/compress-image-to-100kb</loc></url>
+  <url><loc>/compress-image-to-200kb</loc></url>
+  <url><loc>/compress-image-to-500kb</loc></url>
+  <url><loc>/image-to-exact-kb</loc></url>
+  <url><loc>/image-resizer</loc></url>
+  <url><loc>/passport-photo-resizer</loc></url>
+  <url><loc>/signature-resizer</loc></url>
+  <url><loc>/resize-signature-to-20kb</loc></url>
+  <url><loc>/pdf-compressor</loc></url>
+  <url><loc>/compress-pdf-to-100kb</loc></url>
+  <url><loc>/compress-pdf-to-200kb</loc></url>
+  <url><loc>/compress-pdf-to-500kb</loc></url>
+  <url><loc>/jpg-to-pdf</loc></url>
+  <url><loc>/png-to-pdf</loc></url>
+  <url><loc>/merge-pdf</loc></url>
+  <url><loc>/split-pdf</loc></url>
+  <url><loc>/rotate-pdf</loc></url>
+  <url><loc>/resize-pdf</loc></url>
+  <url><loc>/batch-compress</loc></url>
+  <url><loc>/about</loc></url>
+  <url><loc>/contact</loc></url>
+  <url><loc>/privacy-policy</loc></url>
+  <url><loc>/terms-of-service</loc></url>
+</urlset>

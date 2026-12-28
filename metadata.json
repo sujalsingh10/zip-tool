@@ -1,0 +1,6 @@
+{
+  "name": "FileSizeTools",
+  "description": "Free browser-based toolkit to resize, compress, and convert images, passport photos, signatures, and PDF documents to exact file sizes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
